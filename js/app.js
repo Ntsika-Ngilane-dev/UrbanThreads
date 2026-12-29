@@ -9,6 +9,7 @@ import {
   setPersistence,
   GoogleAuthProvider,
   getRedirectResult,
+  signInWithPopup,
   signInWithRedirect,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
@@ -87,7 +88,7 @@ const setMessage = (element, message, type = '') => {
 
 const getPostAuthRedirect = () => {
   const requested = new URLSearchParams(window.location.search).get('redirect');
-  return ['index.html', 'shop.html', 'cart.html'].includes(requested) ? requested : 'index.html';
+  return ['index.html', 'shop.html', 'cart.html'].includes(requested) ? requested : null;
 };
 
 const getLocalCart = () => {
@@ -644,9 +645,8 @@ const setupAuthPage = () => {
         divider.hidden = true;
         googleButton.hidden = true;
       }
-      window.setTimeout(() => {
-        window.location.href = getPostAuthRedirect();
-      }, 900);
+      const redirect = getPostAuthRedirect();
+      if (redirect) window.location.href = redirect;
     } catch (error) {
       const messages = {
         'auth/invalid-credential': 'That email and password do not match an account. Check them or create an account.',
@@ -660,6 +660,7 @@ const setupAuthPage = () => {
         'auth/operation-not-allowed': 'Email and password sign-in is disabled for this Firebase project.',
         'auth/network-request-failed': 'Could not reach Firebase. Check your connection and try again.',
         'auth/invalid-api-key': 'Firebase authentication is not configured correctly. Please contact the site owner.',
+        'auth/unauthorized-domain': 'This host is not authorised. Add it in Firebase Console > Authentication > Settings > Authorised domains.',
       };
       setMessage(authMessage, messages[error.code] || error.message || 'Authentication failed.', 'error');
     } finally {
@@ -685,26 +686,53 @@ const setupAuthPage = () => {
       );
     } else if (code === 'auth/network-request-failed') {
       setMessage(authMessage, 'Could not reach Firebase. Check your connection and try again.', 'error');
+    } else if (code === 'auth/popup-blocked') {
+      setMessage(authMessage, 'Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.', 'error');
+    } else if (code === 'auth/popup-closed-by-user') {
+      setMessage(authMessage, 'Google sign-in was cancelled. Try again when you are ready.', 'error');
     } else {
       setMessage(authMessage, error.message || 'Google sign-in failed.', 'error');
     }
   };
 
+  const showSignedInAccount = (user) => {
+    accountEmail.textContent = user.email || user.displayName || 'Urban Threads member';
+    accountSession.hidden = false;
+    form.hidden = true;
+    authToggle.hidden = true;
+    divider.hidden = true;
+    googleButton.hidden = true;
+  };
+
   getRedirectResult(auth)
-    .then(async (result) => {
+    .then((result) => {
       if (!result?.user) return;
-      await loadUserAccount(result.user);
+      showSignedInAccount(result.user);
       setMessage(authMessage, 'Signed in with Google successfully.', 'success');
-      window.location.href = getPostAuthRedirect();
+      const redirect = getPostAuthRedirect();
+      if (redirect) window.location.href = redirect;
     })
     .catch(showGoogleError);
 
   googleButton.addEventListener('click', async () => {
     setMessage(authMessage, 'Opening Google sign-in...', 'success');
     try {
-      await signInWithRedirect(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      showSignedInAccount(result.user);
+      setMessage(authMessage, 'Signed in with Google successfully.', 'success');
+      const redirect = getPostAuthRedirect();
+      if (redirect) window.location.href = redirect;
     } catch (error) {
-      showGoogleError(error);
+      if (error?.code === 'auth/popup-blocked') {
+        setMessage(authMessage, 'Opening Google sign-in in this tab...', 'success');
+        try {
+          await signInWithRedirect(auth, provider);
+        } catch (redirectError) {
+          showGoogleError(redirectError);
+        }
+      } else {
+        showGoogleError(error);
+      }
     }
   });
 
