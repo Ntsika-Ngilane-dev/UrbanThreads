@@ -87,7 +87,7 @@ const setMessage = (element, message, type = '') => {
 
 const getPostAuthRedirect = () => {
   const requested = new URLSearchParams(window.location.search).get('redirect');
-  return ['index.html', 'shop.html', 'cart.html'].includes(requested) ? requested : 'login.html';
+  return ['index.html', 'shop.html', 'cart.html'].includes(requested) ? requested : 'index.html';
 };
 
 const getLocalCart = () => {
@@ -695,9 +695,7 @@ const setupAuthPage = () => {
       if (!result?.user) return;
       await loadUserAccount(result.user);
       setMessage(authMessage, 'Signed in with Google successfully.', 'success');
-      if (new URLSearchParams(window.location.search).has('redirect')) {
-        window.location.href = getPostAuthRedirect();
-      }
+      window.location.href = getPostAuthRedirect();
     })
     .catch(showGoogleError);
 
@@ -1202,16 +1200,16 @@ const initializeAppFlow = async () => {
   initIntroAnimation();
   setupCategoryFilters();
   setupProductSearch();
-  setupAuthPage();
-  setupCartPageHandlers();
-  handleShopInteractions();
-  handleLogout();
   try {
     await setPersistence(auth, browserLocalPersistence);
   } catch (error) {
     console.warn('Could not enable persistent authentication:', error);
   }
   setupAuthState();
+  setupAuthPage();
+  setupCartPageHandlers();
+  handleShopInteractions();
+  handleLogout();
   await fetchProducts();
   updateCartBadge();
 };
