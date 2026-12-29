@@ -5,6 +5,8 @@ import {
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  browserLocalPersistence,
+  setPersistence,
   GoogleAuthProvider,
   getRedirectResult,
   signInWithRedirect,
@@ -613,7 +615,7 @@ const setupAuthPage = () => {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const email = emailInput.value.trim();
+    const email = emailInput.value.trim().toLowerCase();
     const password = passwordInput.value;
 
     if (!email || !password) {
@@ -648,6 +650,7 @@ const setupAuthPage = () => {
     } catch (error) {
       const messages = {
         'auth/invalid-credential': 'That email and password do not match an account. Check them or create an account.',
+        'auth/invalid-login-credentials': 'That email and password do not match an account. Check them or create an account.',
         'auth/user-not-found': 'No account was found for that email. Choose Create Account to sign up.',
         'auth/wrong-password': 'That password is incorrect. Please try again.',
         'auth/email-already-in-use': 'An account already exists for this email. Sign in instead.',
@@ -655,6 +658,8 @@ const setupAuthPage = () => {
         'auth/invalid-email': 'Enter a valid email address.',
         'auth/too-many-requests': 'Too many attempts. Wait a moment and try again.',
         'auth/operation-not-allowed': 'Email and password sign-in is disabled for this Firebase project.',
+        'auth/network-request-failed': 'Could not reach Firebase. Check your connection and try again.',
+        'auth/invalid-api-key': 'Firebase authentication is not configured correctly. Please contact the site owner.',
       };
       setMessage(authMessage, messages[error.code] || error.message || 'Authentication failed.', 'error');
     } finally {
@@ -678,6 +683,8 @@ const setupAuthPage = () => {
         'This host is not authorised. Add it in Firebase Console > Authentication > Settings > Authorised domains.',
         'error'
       );
+    } else if (code === 'auth/network-request-failed') {
+      setMessage(authMessage, 'Could not reach Firebase. Check your connection and try again.', 'error');
     } else {
       setMessage(authMessage, error.message || 'Google sign-in failed.', 'error');
     }
@@ -1199,6 +1206,11 @@ const initializeAppFlow = async () => {
   setupCartPageHandlers();
   handleShopInteractions();
   handleLogout();
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+  } catch (error) {
+    console.warn('Could not enable persistent authentication:', error);
+  }
   setupAuthState();
   await fetchProducts();
   updateCartBadge();
